@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Evalo — Secure Academic Analytics Platform for Universities" />
+  <title>Evalo — Academic Analytics</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#0A0A0F; --bg2:#0E0E18; --card:#13131F; --card2:#1B1B2E;
+      --border:rgba(255,255,255,0.07); --border2:rgba(255,255,255,0.12);
+      --indigo:#6C63FF; --cyan:#00D4FF; --green:#00E5A0; --red:#FF4D6D; --yellow:#FFD166; --orange:#FF9A3C;
+      --text:#E8E8F2; --muted:rgba(232,232,242,0.44); --hint:rgba(232,232,242,0.25);
+      --fh:'Syne',sans-serif; --fb:'DM Sans',sans-serif;
+    }
+    html,body,#root { height:100%; background:var(--bg); color:var(--text); font-family:var(--fb); }
+    body { overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+    ::-webkit-scrollbar { width:4px; height:4px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:rgba(108,99,255,.3); border-radius:4px; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; }
+    input[type=number] { -moz-appearance:textfield; }
+    select option { background:var(--card2); color:var(--text); }
+    table { border-collapse:collapse; width:100%; }
+    @keyframes fadeUp   { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fadeIn   { from{opacity:0} to{opacity:1} }
+    @keyframes scaleIn  { from{opacity:0;transform:scale(.92)} to{opacity:1;transform:scale(1)} }
+    @keyframes pulse    { 0%,100%{opacity:.35} 50%{opacity:1} }
+    .fu { animation:fadeUp   .55s ease both; }
+    .fi { animation:fadeIn   .4s  ease both; }
+    .si { animation:scaleIn  .4s  ease both; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+    const { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
+            ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip,
+            LineChart, Line, CartesianGrid, Cell } = Recharts;
+
+    /* ── Data ─────────────────────────────────────────────── */
+    const QUOTES = [
+      { text:"The beautiful thing about learning is that nobody can take it away from you.", author:"B.B. King" },
+      { text:"Education is the most powerful weapon which you can use to change the world.", author:"Nelson Mandela" },
+      { text:"You have to dream before your dreams can come true.", author:"A.P.J. Abdul Kalam" },
+      { text:"Imagination is more important than knowledge.", author:"Albert Einstein" },
+      { text:"The roots of education are bitter, but the fruit is sweet.", author:"Aristotle" },
+      { text:"An investment in knowledge pays the best interest.", author:"Benjamin Franklin" },
+      { text:"Success is not final, failure is not fatal: it is the courage to continue.", author:"Winston Churchill" },
+      { text:"Live as if you were to die tomorrow. Learn as if you were to live forever.", author:"Mahatma Gandhi" },
+      { text:"It always seems impossible until it's done.", author:"Nelson Mandela" },
+      { text:"The secret of getting ahead is getting started.", author:"Mark Twain" },
+      { text:"Push yourself, because no one else is going to do it for you.", author:"Unknown" },
+      { text:"Great things never come from comfort zones.", author:"Unknown" },
+      { text:"Success doesn't just find you. You have to go out and get it.", author:"Unknown" },
+    ];
+
+    const EXAM_SEQ = [
+      { key:"dit1", label:"DIT - I",      max:15, type:"internal" },
+      { key:"mid",  label:"MID TERM",     max:40, type:"major"    },
+      { key:"dit2", label:"DIT - II",     max:15, type:"internal" },
+      { key:"end",  label:"END SEMESTER", max:40, type:"major"    },
+    ];
+
+    const SUBJECTS = [
+      { id:1, code:"MA401", name:"Mathematics",       credits:4, marks:{dit1:13,mid:34,dit2:12,end:35} },
+      { id:2, code:"CS402", name:"Data Structures",   credits:4, marks:{dit1:15,mid:38,dit2:14,end:37} },
+      { id:3, code:"CS403", name:"Algorithms",        credits:3, marks:{dit1:10,mid:25,dit2:9, end:28} },
+      { id:4, code:"EC404", name:"Circuit Theory",    credits:3, marks:{dit1:11,mid:29,dit2:10,end:null} },
+      { id:5, code:"CS405", name:"Computer Networks", credits:3, marks:{dit1:14,mid:36,dit2:13,end:34} },
+      { id:6, code:"CS406", name:"Operating Systems", credits:4, marks:{dit1:12,mid:31,dit2:11,end:33} },
+    ];
+
+    const STUDENTS_DB = [
+      { id:1, name:"Arjun Sharma",    roll:"2021CS042", dept:"CS", sem:4, marks:{dit1:13,mid:34,dit2:12,end:35} },
+      { id:2, name:"Priya Patel",     roll:"2021CS043", dept:"CS", sem:4, marks:{dit1:15,mid:38,dit2:14,end:37} },
+      { id:3, name:"Rahul Gupta",     roll:"2021CS044", dept:"CS", sem:4, marks:{dit1:10,mid:22,dit2:8, end:24} },
+      { id:4, name:"Sneha Reddy",     roll:"2021CS045", dept:"CS", sem:4, marks:{dit1:14,mid:36,dit2:13,end:35} },
+      { id:5, name:"Vikram Singh",    roll:"2021CS046", dept:"CS", sem:4, marks:{dit1:9, mid:20,dit2:7, end:null} },
+      { id:6, name:"Ananya Krishnan", roll:"2021CS047", dept:"CS", sem:4, marks:{dit1:15,mid:40,dit2:15,end:39} },
+    ];
+
+    const SEM_TREND = [
+      {sem:"Sem 1",gpa:7.2},{sem:"Sem 2",gpa:7.6},{sem:"Sem 3",gpa:7.9},{sem:"Sem 4",gpa:8.3},
+    ];
+
+    /* ── Helpers ──────────────────────────────────────────── */
+    const total      = m => (m.dit1===null||m.mid===null||m.dit2===null||m.end===null)?null:m.dit1+m.mid+m.dit2+m.end;
+    const pct        = m => { const t=total(m); return t===null?null:+((t/110)*100).toFixed(1); };
+    const grade      = p => { if(p===null)return"—"; if(p>=90)return"A+"; if(p>=80)return"A"; if(p>=70)return"B+"; if(p>=60)return"B"; if(p>=50)return"C"; if(p>=40)return"D"; return"F"; };
+    const gradeColor = g => g==="A+"||g==="A"?"#00E5A0":g==="B+"||g==="B"?"#FFD166":g==="C"?"#FF9A3C":"#FF4D6D";
+    const pctColor   = p => p===null?"rgba(232,232,242,0.44)":p>=75?"#00E5A0":p>=50?"#FFD166":"#FF4D6D";
+    const initials   = n => n.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+    const randQuote  = () => QUOTES[Math.floor(Math.random()*QUOTES.length)];
+
+    /* ── Shared Styles ────────────────────────────────────── */
+    const S = {
+      btn:   (x={}) => ({ border:"none", borderRadius:12, padding:"13px 22px", fontFamily:"var(--fb)", fontSize:14, fontWeight:600, cursor:"pointer", transition:"all .2s", ...x }),
+      input: { width:"100%", background:"rgba(255,255,255,.04)", border:"1.5px solid var(--border2)", borderRadius:12, padding:"13px 18px", color:"var(--text)", fontFamily:"var(--fb)", fontSize:15, outline:"none" },
+      card:  (x={}) => ({ background:"var(--card)", border:"1px solid var(--border)", borderRadius:20, padding:24, ...x }),
+      label: { fontSize:11, fontWeight:600, color:"var(--muted)", letterSpacing:".08em", textTransform:"uppercase", display:"block", marginBottom:8 },
+      tag:   c => ({ padding:"3px 12px", borderRadius:8, background:`${c}22`, color:c, fontWeight:700, fontSize:13, display:"inline-block" }),
+      pill:  c => ({ padding:"4px 12px", borderRadius:20, background:`${c}18`, color:c, fontWeight:600, fontSize:11, display:"inline-block" }),
+    };
+
+    /* ── Shared Components ────────────────────────────────── */
+    function Btn({ children, variant="primary", onClick, disabled, style={} }) {
+      const base = variant==="primary" ? { background:"linear-gradient(135deg,var(--indigo),#8B5CF6)", color:"#fff" }
+                 : variant==="cyan"    ? { background:"linear-gradient(135deg,var(--cyan),var(--indigo))", color:"#fff" }
+                 :                       { background:"rgba(255,255,255,.05)", border:"1px solid var(--border2)", color:"var(--text)" };
+      const [h,sH]=useState(false);
+      return <button onClick={onClick} disabled={disabled} onMouseEnter={()=>sH(true)} onMouseLeave={()=>sH(false)}
+        style={{ ...S.btn(), ...base, opacity:disabled?.8:1, transform:h&&!disabled?"translateY(-2px)":"none",
+          boxShadow:h&&!disabled?"0 8px 28px rgba(108,99,255,.4)":"0 0 0 1px rgba(108,99,255,.2)", ...style }}>{children}</button>;
+    }
+
+    function Inp({ label, ...p }) {
+      const [f,sF]=useState(false);
+      return <div>{label&&<label style={S.label}>{label}</label>}
+        <input style={{ ...S.input, borderColor:f?"var(--indigo)":"var(--border2)", boxShadow:f?"0 0 0 3px rgba(108,99,255,.15)":"none" }}
+          onFocus={()=>sF(true)} onBlur={()=>sF(false)} {...p}/></div>;
+    }
+
+    function Avatar({ name, size=36 }) {
+      return <div style={{ width:size, height:size, borderRadius:"50%", background:"linear-gradient(135deg,var(--indigo),var(--cyan))", display:"flex", alignItems:"center", justifyContent:"center", fontSize:size*.36, fontWeight:700, flexShrink:0, color:"#fff" }}>{initials(name)}</div>;
+    }
+
+    function Logo({ size=32 }) {
+      return <div style={{ display:"flex", alignItems:"center", gap:10, userSelect:"none" }}>
+        <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+          <defs><linearGradient id="lg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0%" stopColor="#6C63FF"/><stop offset="100%" stopColor="#00D4FF"/></linearGradient></defs>
+          <rect width="32" height="32" rx="10" fill="url(#lg)"/>
+          <path d="M7 9H19M7 9V23M7 23H19M7 16H16" stroke="white" strokeWidth="2.4" strokeLinecap="round"/>
+          <polyline points="19,18 22,13 25,15.5 28,9" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" opacity=".9"/>
+          <circle cx="28" cy="9" r="2" fill="white"/>
+        </svg>
+        <span style={{ fontFamily:"var(--fh)", fontWeight:800, fontSize:size*.7, background:"linear-gradient(135deg,#fff,rgba(255,255,255,.75))", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>evalo</span>
+      </div>;
+    }
+
+    function ErrBox({ msg }) {
+      return msg ? <div style={{ color:"var(--red)", fontSize:13, padding:"10px 16px", background:"rgba(255,77,109,.1)", borderRadius:10, border:"1px solid rgba(255,77,109,.25)" }}>{msg}</div> : null;
+    }
+
+    function Tip({ active, payload, label }) {
+      if (!active||!payload?.length) return null;
+      return <div style={{ background:"var(--card2)", border:"1px solid var(--border2)", borderRadius:10, padding:"10px 14px", fontSize:13 }}>
+        <p style={{ color:"var(--muted)", marginBottom:4 }}>{label}</p>
+        {payload.map((p,i)=><p key={i} style={{ color:p.color||"var(--indigo)", fontWeight:600 }}>{p.name}: {p.value}</p>)}
+      </div>;
+    }
+
+    function StatCard({ icon, value, label, sub, color, delay=0 }) {
+      return <div className="fu" style={{ ...S.card({ flex:1, minWidth:150, borderColor:`${color}28`, animationDelay:`${delay}s` }) }}>
+        <div style={{ fontSize:20, marginBottom:12 }}>{icon}</div>
+        <div style={{ fontFamily:"var(--fh)", fontSize:28, fontWeight:800, color, marginBottom:4 }}>{value}</div>
+        <div style={{ fontSize:13, fontWeight:600, marginBottom:2 }}>{label}</div>
+        {sub&&<div style={{ fontSize:11, color:"var(--muted)" }}>{sub}</div>}
+      </div>;
+    }
+
+    function AuthShell({ onBack, children }) {
+      return <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", padding:24, background:"radial-gradient(ellipse at 35% 70%,rgba(108,99,255,.13) 0%,transparent 60%),var(--bg)" }}>
+        <div style={{ width:"100%", maxWidth:448 }}>
+          <div className="fu" style={{ marginBottom:28 }}><Logo size={36}/></div>
+          <div className="si" style={{ ...S.card({ padding:40, border:"1px solid var(--border2)" }) }}>{children}</div>
+          <button onClick={onBack} style={{ marginTop:16, background:"none", border:"none", color:"var(--muted)", fontFamily:"var(--fb)", fontSize:13, cursor:"pointer" }}>← Back to home</button>
+        </div>
+      </div>;
+    }
+
+    function Header({ tabs, activeTab, setTab, user, role, onLogout }) {
+      return <header style={{ borderBottom:"1px solid var(--border)", height:64, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 28px", position:"sticky", top:0, zIndex:100, background:"rgba(10,10,15,.92)", backdropFilter:"blur(24px)" }}>
+        <Logo size={26}/>
+        <nav style={{ display:"flex", gap:4, overflowX:"auto" }}>
+          {tabs.map(t=><button key={t.id} onClick={()=>setTab(t.id)} style={{ padding:"7px 16px", borderRadius:10, border:"1px solid transparent", background:activeTab===t.id?"rgba(108,99,255,.15)":"transparent", borderColor:activeTab===t.id?"rgba(108,99,255,.3)":"transparent", color:activeTab===t.id?"var(--indigo)":"var(--muted)", fontFamily:"var(--fb)", fontSize:13, fontWeight:500, cursor:"pointer", whiteSpace:"nowrap" }}>{t.label}</button>)}
+        </nav>
+        <div style={{ display:"flex", alignItems:"center", gap:12 }}>
+          <div style={{ textAlign:"right" }}><p style={{ fontSize:13, fontWeight:600 }}>{user}</p><p style={{ fontSize:10, color:"var(--muted)" }}>{role}</p></div>
+          <Avatar name={user} size={34}/>
+          <button onClick={onLogout} style={{ background:"rgba(255,255,255,.05)", border:"1px solid var(--border)", borderRadius:8, padding:"6px 14px", color:"var(--muted)", fontSize:12, cursor:"pointer", fontFamily:"var(--fb)" }}>Logout</button>
+        </div>
+      </header>;
+    }
+
+    /* ── Landing ──────────────────────────────────────────── */
+    function Landing({ onSelect }) {
+      return <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:24, position:"relative", overflow:"hidden", background:"radial-gradient(ellipse at 20% 60%,rgba(108,99,255,.18) 0%,transparent 55%),radial-gradient(ellipse at 80% 20%,rgba(0,212,255,.12) 0%,transparent 55%),var(--bg)" }}>
+        <div style={{ position:"absolute", inset:0, pointerEvents:"none", backgroundImage:"linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px)", backgroundSize:"64px 64px" }}/>
+        <div style={{ position:"relative", textAlign:"center", maxWidth:580 }}>
+          <div className="fu" style={{ marginBottom:32 }}><Logo size={48}/></div>
+          <div className="fu" style={{ animationDelay:".1s" }}>
+            <h1 style={{ fontFamily:"var(--fh)", fontSize:"clamp(40px,7vw,64px)", fontWeight:800, lineHeight:1.05, marginBottom:20 }}>
+              Your academic<br/>
+              <span style={{ background:"linear-gradient(135deg,var(--indigo),var(--cyan))", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>growth mirror.</span>
+            </h1>
+            <p style={{ color:"var(--muted)", fontSize:17, lineHeight:1.75, maxWidth:440, margin:"0 auto 52px" }}>Secure, intelligent analytics for universities. Beautiful data. Real insights. Every student, every semester.</p>
+          </div>
+          <div className="fu" style={{ display:"flex", gap:16, justifyContent:"center", flexWrap:"wrap", animationDelay:".2s" }}>
+            <Btn onClick={()=>onSelect("student")} style={{ padding:"16px 36px", fontSize:15, borderRadius:16 }}>🎓 Student Login</Btn>
+            <Btn variant="ghost" onClick={()=>onSelect("faculty")} style={{ padding:"16px 36px", fontSize:15, borderRadius:16 }}>👨‍🏫 Faculty Login</Btn>
+          </div>
+          <p className="fu" style={{ marginTop:48, color:"var(--hint)", fontSize:12, letterSpacing:".1em", textTransform:"uppercase", animationDelay:".35s" }}>Secure · Role-based · Real-time</p>
+          <div className="fu" style={{ marginTop:32, display:"flex", gap:10, justifyContent:"center", flexWrap:"wrap", animationDelay:".45s" }}>
+            {["OTP Verified Login","Auto Grade Calculation","AI Insights","PDF Reports","Real-time Updates"].map(f=><span key={f} style={{ padding:"6px 16px", borderRadius:20, fontSize:12, background:"rgba(108,99,255,.1)", border:"1px solid rgba(108,99,255,.2)", color:"rgba(232,232,242,0.6)" }}>{f}</span>)}
+          </div>
+        </div>
+      </div>;
+    }
+
+    /* ── Student Login ────────────────────────────────────── */
+    function StudentLogin({ onLogin, onBack }) {
+      const [name,sN]=useState(""); const [roll,sR]=useState(""); const [err,sE]=useState(""); const [load,sL]=useState(false);
+      const go = () => {
+        if(!name.trim()||!roll.trim()){sE("Please fill in all fields.");return;}
+        if(roll.trim().toUpperCase()!=="2021CS042"){sE("Student not found. Demo roll: 2021CS042");return;}
+        sL(true); setTimeout(()=>{sL(false);onLogin();},1100);
+      };
+      return <AuthShell onBack={onBack}>
+        <h2 style={{ fontFamily:"var(--fh)", fontSize:26, fontWeight:700, marginBottom:8 }}>Student Login</h2>
+        <p style={{ color:"var(--muted)", fontSize:14, lineHeight:1.65, marginBottom:24 }}>Enter your name and roll number to access your personal dashboard.</p>
+        <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+          <Inp label="Full Name" placeholder="e.g. Arjun Sharma" value={name} onChange={e=>{sN(e.target.value);sE("");}}/>
+          <Inp label="College Roll Number" placeholder="e.g. 2021CS042" value={roll} onChange={e=>{sR(e.target.value);sE("");}} onKeyDown={e=>e.key==="Enter"&&go()}/>
+          <ErrBox msg={err}/>
+          <Btn onClick={go} disabled={load} style={{ width:"100%", padding:15, fontSize:15 }}>{load?"Signing in…":"Access Dashboard →"}</Btn>
+          <p style={{ textAlign:"center", fontSize:12, color:"var(--hint)" }}>Demo → Name: Arjun Sharma · Roll: 2021CS042</p>
+        </div>
+      </AuthShell>;
+    }
+
+    /* ── Faculty Login ────────────────────────────────────── */
+    function FacultyLogin({ onNext, onBack }) {
+      const [name,sN]=useState(""); const [code,sC]=useState(""); const [err,sE]=useState(""); const [load,sL]=useState(false);
+      const go = () => {
+        if(!name.trim()||!code.trim()){sE("Please fill in all fields.");return;}
+        if(code!=="FAC2024"){sE("Invalid faculty code. Demo code: FAC2024");return;}
+        sL(true); setTimeout(()=>{sL(false);onNext();},1000);
+      };
+      return <AuthShell onBack={onBack}>
+        <h2 style={{ fontFamily:"var(--fh)", fontSize:26, fontWeight:700, marginBottom:8 }}>Faculty Login</h2>
+        <p style={{ color:"var(--muted)", fontSize:14, lineHeight:1.65, marginBottom:24 }}>Enter your credentials. An OTP will be sent to your registered phone number.</p>
+        <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+          <Inp label="Full Name" placeholder="Prof. Rajeev Kumar" value={name} onChange={e=>{sN(e.target.value);sE("");}}/>
+          <Inp label="Faculty Code" type="password" placeholder="••••••••" value={code} onChange={e=>{sC(e.target.value);sE("");}} onKeyDown={e=>e.key==="Enter"&&go()}/>
+          <ErrBox msg={err}/>
+          <Btn variant="cyan" onClick={go} disabled={load} style={{ width:"100%", padding:15, fontSize:15 }}>{load?"Sending OTP…":"Continue → OTP Verification"}</Btn>
+          <p style={{ textAlign:"center", fontSize:12, color:"var(--hint)" }}>Demo code: FAC2024</p>
+        </div>
+      </AuthShell>;
+    }
+
+    /* ── OTP Screen ───────────────────────────────────────── */
+    function OTPScreen({ onVerify, onBack }) {
+      const [digits,sD]=useState(["","","","","",""]); const [timer,sT]=useState(60); const [err,sE]=useState(""); const refs=useRef([null,null,null,null,null,null]);
+      useEffect(()=>{ const id=setInterval(()=>sT(t=>t>0?t-1:0),1000); return()=>clearInterval(id); },[]);
+      const ch=(i,v)=>{ if(!/^\d*$/.test(v))return; const n=[...digits]; n[i]=v.slice(-1); sD(n); sE(""); if(v&&i<5)refs.current[i+1]?.focus(); };
+      const kd=(i,e)=>{ if(e.key==="Backspace"&&!digits[i]&&i>0)refs.current[i-1]?.focus(); };
+      const verify=()=>{ const c=digits.join(""); if(c.length<6){sE("Enter all 6 digits.");return;} if(c!=="123456"){sE("Incorrect OTP. Demo: 123456");return;} onVerify(); };
+      return <AuthShell onBack={onBack}>
+        <h2 style={{ fontFamily:"var(--fh)", fontSize:26, fontWeight:700, marginBottom:8 }}>OTP Verification</h2>
+        <p style={{ color:"var(--muted)", fontSize:14, lineHeight:1.65, marginBottom:24 }}>A 6-digit code was sent to your registered phone number.</p>
+        <div style={{ display:"flex", flexDirection:"column", gap:24 }}>
+          <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
+            {digits.map((d,i)=><input key={i} ref={el=>refs.current[i]=el} maxLength={1} value={d} inputMode="numeric"
+              onChange={e=>ch(i,e.target.value)} onKeyDown={e=>kd(i,e)}
+              style={{ width:52, height:62, textAlign:"center", fontSize:24, fontWeight:700, fontFamily:"var(--fh)", background:"rgba(255,255,255,.04)", border:`2px solid ${d?"var(--indigo)":"var(--border2)"}`, borderRadius:14, color:"var(--text)", outline:"none" }}/>)}
+          </div>
+          <div style={{ textAlign:"center" }}>
+            {timer>0 ? <p style={{ color:"var(--muted)", fontSize:13 }}>Resend in <span style={{ color:"var(--cyan)", fontWeight:600 }}>{timer}s</span></p>
+                     : <button onClick={()=>sT(60)} style={{ background:"none", border:"none", color:"var(--cyan)", fontSize:13, cursor:"pointer", fontFamily:"var(--fb)", fontWeight:600 }}>Resend OTP</button>}
+          </div>
+          <ErrBox msg={err}/>
+          <Btn variant="cyan" onClick={verify} style={{ width:"100%", padding:15, fontSize:15 }}>Verify &amp; Login</Btn>
+          <p style={{ textAlign:"center", fontSize:12, color:"var(--hint)" }}>Demo OTP: 123456</p>
+        </div>
+      </AuthShell>;
+    }
+
+    /* ── Student Dashboard ────────────────────────────────── */
+    const STU_TABS=[{id:"overview",label:"Overview"},{id:"subjects",label:"Subjects"},{id:"analytics",label:"Analytics"},{id:"downloads",label:"Downloads"}];
+
+    function StudentDashboard({ onLogout }) {
+      const [tab,sT]=useState("overview"); const [quote,sQ]=useState(randQuote);
+      const done=SUBJECTS.filter(s=>total(s.marks)!==null);
+      const avg=done.length?+(done.reduce((a,s)=>a+pct(s.marks),0)/done.length).toFixed(1):null;
+      const best=done.reduce((b,s)=>pct(s.marks)>pct(b.marks)?s:b,done[0]);
+      const worst=done.reduce((w,s)=>pct(s.marks)<pct(w.marks)?s:w,done[0]);
+      const tabs={ overview:<StuOverview quote={quote} onNew={()=>sQ(randQuote())} avg={avg} best={best} worst={worst}/>, subjects:<StuSubjects/>, analytics:<StuAnalytics/>, downloads:<StuDownloads/> };
+      return <div style={{ minHeight:"100vh" }}>
+        <Header tabs={STU_TABS} activeTab={tab} setTab={sT} user="Arjun Sharma" role="CS · Sem 4 · 2021CS042" onLogout={onLogout}/>
+        <main style={{ maxWidth:1200, margin:"0 auto", padding:"32px 24px" }}>{tabs[tab]}</main>
+      </div>;
+    }
+
+    function StuOverview({ quote, onNew, avg, best, worst }) {
+      return <div style={{ display:"flex", flexDirection:"column", gap:28 }}>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
+          <div className="fu">
+            <h1 style={{ fontFamily:"var(--fh)", fontSize:"clamp(24px,4vw,36px)", fontWeight:800, lineHeight:1.15, marginBottom:8 }}>Welcome back, Arjun 👋</h1>
+            <p style={{ color:"var(--muted)", fontSize:14 }}>Computer Science · Semester 4 · 2021CS042</p>
+          </div>
+          <div key={quote.text} className="fi" style={{ ...S.card({ borderLeft:"3px solid var(--indigo)", background:"linear-gradient(135deg,rgba(108,99,255,.08),rgba(0,212,255,.04))", display:"flex", flexDirection:"column", justifyContent:"space-between" }) }}>
+            <p style={{ fontSize:14, lineHeight:1.75, fontStyle:"italic", marginBottom:12 }}>"{quote.text}"</p>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+              <span style={{ fontSize:12, color:"var(--cyan)", fontWeight:600 }}>— {quote.author}</span>
+              <button onClick={onNew} style={{ background:"rgba(108,99,255,.15)", border:"1px solid rgba(108,99,255,.3)", borderRadius:8, padding:"5px 12px", color:"var(--indigo)", fontSize:12, cursor:"pointer", fontFamily:"var(--fb)", fontWeight:600 }}>🔄 New Quote</button>
+            </div>
+          </div>
+        </div>
+        <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+          <StatCard icon="🎯" value="8.3" label="CGPA"       sub="All semesters"     color="var(--indigo)" delay={0}/>
+          <StatCard icon="📈" value="8.5" label="Sem 4 GPA"  sub="Current semester"  color="var(--cyan)"   delay={.07}/>
+          <StatCard icon="📊" value={avg?`${avg}%`:"—"}   label="Avg. Score"  sub="This semester"    color="var(--green)"  delay={.14}/>
+          <StatCard icon="📚" value={SUBJECTS.length}         label="Subjects"    sub={`${SUBJECTS.filter(s=>total(s.marks)!==null).length} results out`} color="var(--yellow)" delay={.21}/>
+        </div>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+          <div className="fu" style={{ ...S.card({ borderColor:"rgba(0,229,160,.22)", animationDelay:".1s" }) }}>
+            <p style={{ ...S.label, marginBottom:14 }}>🏆 Best Subject</p>
+            {best&&<><p style={{ fontFamily:"var(--fh)", fontSize:19, fontWeight:700, marginBottom:8 }}>{best.name}</p><div style={{ display:"flex", gap:12, alignItems:"center" }}><span style={{ fontSize:30, fontWeight:800, color:"var(--green)" }}>{pct(best.marks)}%</span><span style={S.tag("var(--green)")}>{grade(pct(best.marks))}</span></div></>}
+          </div>
+          <div className="fu" style={{ ...S.card({ borderColor:"rgba(255,77,109,.22)", animationDelay:".15s" }) }}>
+            <p style={{ ...S.label, marginBottom:14 }}>⚠️ Needs Attention</p>
+            {worst&&<><p style={{ fontFamily:"var(--fh)", fontSize:19, fontWeight:700, marginBottom:8 }}>{worst.name}</p><div style={{ display:"flex", gap:12, alignItems:"center" }}><span style={{ fontSize:30, fontWeight:800, color:"var(--red)" }}>{pct(worst.marks)}%</span><span style={S.tag("var(--red)")}>{grade(pct(worst.marks))}</span></div></>}
+          </div>
+        </div>
+        <div className="fu" style={{ ...S.card({ animationDelay:".2s" }) }}>
+          <p style={{ ...S.label, marginBottom:20 }}>📈 CGPA Trend — Semester 1 to 4</p>
+          <ResponsiveContainer width="100%" height={180}>
+            <LineChart data={SEM_TREND}><CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.05)"/>
+              <XAxis dataKey="sem" tick={{ fontSize:12, fill:"var(--muted)" }} axisLine={false} tickLine={false}/>
+              <YAxis domain={[6.5,9]} tick={{ fontSize:12, fill:"var(--muted)" }} axisLine={false} tickLine={false}/>
+              <Tooltip content={<Tip/>}/>
+              <Line type="monotone" dataKey="gpa" name="GPA" stroke="#6C63FF" strokeWidth={3} dot={{ fill:"#6C63FF", r:5, stroke:"#0A0A0F", strokeWidth:2 }}/>
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+        <AIInsights/>
+      </div>;
+    }
+
+    function AIInsights() {
+      const ins=[
+        {icon:"✅",text:"Improved by 12% in Mathematics compared to last semester.",type:"good"},
+        {icon:"⚠️",text:"Algorithms score dropped by 8% — this subject needs attention.",type:"warn"},
+        {icon:"💪",text:"Consistently strong in Data Structures — keep it up!",type:"good"},
+        {icon:"📚",text:"MID TERM scores are solid, but END SEMESTER results need more focus.",type:"neutral"},
+        {icon:"🔍",text:"DIT-II scores lag behind DIT-I — improve revision before internals.",type:"warn"},
+      ];
+      const cfg={good:{c:"var(--green)",bg:"rgba(0,229,160,.06)",br:"rgba(0,229,160,.2)"},warn:{c:"var(--yellow)",bg:"rgba(255,209,102,.06)",br:"rgba(255,209,102,.2)"},neutral:{c:"var(--cyan)",bg:"rgba(0,212,255,.06)",br:"rgba(0,212,255,.2)"}};
+      return <div className="fu" style={{ ...S.card({ animationDelay:".25s" }) }}>
+        <h3 style={{ fontFamily:"var(--fh)", fontSize:18, fontWeight:700, marginBottom:4 }}>🧠 AI Improvement Analysis</h3>
+        <p style={{ fontSize:13, color:"var(--muted)", marginBottom:16 }}>Personalised insights based on your academic trajectory</p>
+        <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+          {ins.map((x,i)=>{const {c,bg,br}=cfg[x.type]; return <div key={i} className="fu" style={{ display:"flex", gap:12, padding:"12px 16px", borderRadius:12, background:bg, border:`1px solid ${br}`, animationDelay:`${.3+i*.08}s` }}><span style={{ fontSize:15 }}>{x.icon}</span><span style={{ fontSize:14, lineHeight:1.55, color:c }}>{x.text}</span></div>;})}
+        </div>
+      </div>;
+    }
+
+    function StuSubjects() {
+      return <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
+        <h2 style={{ fontFamily:"var(--fh)", fontSize:24, fontWeight:700 }}>Subject-wise Marks</h2>
+        {SUBJECTS.map((s,i)=><SubCard key={s.id} s={s} delay={i*.07}/>)}
+      </div>;
+    }
+
+    function SubCard({ s, delay }) {
+      const t=total(s.marks); const p=pct(s.marks); const g=grade(p);
+      return <div className="fu" style={{ ...S.card({ animationDelay:`${delay}s` }) }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:20, flexWrap:"wrap", gap:12 }}>
+          <div><h3 style={{ fontFamily:"var(--fh)", fontSize:18, fontWeight:700, marginBottom:4 }}>{s.name}</h3><p style={{ fontSize:12, color:"var(--muted)" }}>{s.code} · {s.credits} Credits</p></div>
+          <div style={{ display:"flex", gap:12, alignItems:"center" }}>
+            {t!==null?<><span style={{ fontSize:22, fontWeight:800, color:pctColor(p) }}>{p}%</span><span style={S.tag(gradeColor(g))}>{g}</span></>:<span style={S.pill("var(--yellow)")}>Result Awaited</span>}
+          </div>
+        </div>
+        <div style={{ borderRadius:14, overflow:"hidden", border:"1px solid var(--border)" }}>
+          <table>
+            <thead><tr style={{ background:"rgba(255,255,255,.025)" }}>{["Exam Component","Score","Max","Progress"].map(h=><th key={h} style={{ padding:"10px 16px", textAlign:h==="Score"||h==="Max"?"center":"left", fontSize:10, fontWeight:600, color:"var(--muted)", letterSpacing:".07em", textTransform:"uppercase" }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {EXAM_SEQ.map(comp=>{
+                const v=s.marks[comp.key]; const bar=v!==null?(v/comp.max)*100:0; const pend=v===null;
+                return <tr key={comp.key} style={{ borderTop:"1px solid var(--border)", background:pend?"rgba(255,209,102,.04)":"transparent" }}>
+                  <td style={{ padding:"12px 16px" }}><div style={{ display:"flex", alignItems:"center", gap:8 }}><div style={{ width:7, height:7, borderRadius:"50%", background:comp.type==="internal"?"var(--cyan)":"var(--indigo)" }}/><span style={{ fontSize:14, fontWeight:500 }}>{comp.label}</span></div></td>
+                  <td style={{ padding:"12px 16px", textAlign:"center" }}>{pend?<span style={{ fontSize:11, color:"var(--red)", animation:"pulse 2s infinite" }}>Pending</span>:<span style={{ fontSize:15, fontWeight:700, color:pctColor(bar) }}>{v}</span>}</td>
+                  <td style={{ padding:"12px 16px", textAlign:"center", fontSize:13, color:"var(--muted)" }}>{comp.max}</td>
+                  <td style={{ padding:"12px 24px 12px 16px" }}><div style={{ height:5, background:"rgba(255,255,255,.06)", borderRadius:4, overflow:"hidden", width:100 }}><div style={{ height:"100%", width:`${bar}%`, borderRadius:4, background:pctColor(bar) }}/></div></td>
+                </tr>;
+              })}
+              <tr style={{ borderTop:"2px solid rgba(255,255,255,.1)", background:"rgba(255,255,255,.02)" }}>
+                <td style={{ padding:"12px 16px", fontWeight:700, fontSize:14 }}>TOTAL</td>
+                <td style={{ padding:"12px 16px", textAlign:"center", fontWeight:800, fontSize:16, color:pctColor(p) }}>{t!==null?t:"—"}</td>
+                <td style={{ padding:"12px 16px", textAlign:"center", fontSize:13, color:"var(--muted)" }}>110</td>
+                <td style={{ padding:"12px 16px", fontSize:14, fontWeight:600 }}>{p!==null?`${p}% · ${g}`:"Result Awaited"}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>;
+    }
+
+    function StuAnalytics() {
+      const bd=SUBJECTS.map(s=>({name:s.name.split(" ")[0],obtained:total(s.marks)||0,p:pct(s.marks)||0}));
+      const rd=SUBJECTS.map(s=>({subject:s.name.split(" ")[0],score:pct(s.marks)||0}));
+      const cd=EXAM_SEQ.map(c=>{ const sc=SUBJECTS.map(s=>s.marks[c.key]).filter(v=>v!==null); const avg=sc.length?+(sc.reduce((a,b)=>a+b,0)/sc.length).toFixed(1):0; return {name:c.label,avg,pctV:Math.round((avg/c.max)*100),max:c.max}; });
+      return <div style={{ display:"flex", flexDirection:"column", gap:24 }}>
+        <h2 style={{ fontFamily:"var(--fh)", fontSize:24, fontWeight:700 }}>Performance Analytics</h2>
+        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
+          <div className="fu" style={S.card({ animationDelay:".05s" })}>
+            <p style={{ ...S.label, marginBottom:16 }}>Subject Performance</p>
+            <ResponsiveContainer width="100%" height={230}>
+              <BarChart data={bd} margin={{ left:-20, right:8 }}><CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.04)"/>
+                <XAxis dataKey="name" tick={{ fontSize:11, fill:"var(--muted)" }} axisLine={false} tickLine={false}/>
+                <YAxis domain={[0,110]} tick={{ fontSize:11, fill:"var(--muted)" }} axisLine={false} tickLine={false}/>
+                <Tooltip content={<Tip/>}/>
+                <Bar dataKey="obtained" name="Score" radius={[6,6,0,0]}>{bd.map((e,i)=><Cell key={i} fill={e.p>=75?"#00E5A0":e.p>=50?"#FFD166":"#FF4D6D"}/>)}</Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="fu" style={S.card({ animationDelay:".1s" })}>
+            <p style={{ ...S.label, marginBottom:16 }}>Strengths Radar</p>
+            <ResponsiveContainer width="100%" height={230}>
+              <RadarChart data={rd} cx="50%" cy="50%" outerRadius="72%"><PolarGrid stroke="rgba(255,255,255,.08)"/>
+                <PolarAngleAxis dataKey="subject" tick={{ fontSize:10, fill:"var(--muted)" }}/>
+                <PolarRadiusAxis domain={[0,100]} tick={false} axisLine={false}/>
+                <Radar dataKey="score" stroke="#6C63FF" fill="#6C63FF" fillOpacity={.25} strokeWidth={2}/>
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div className="fu" style={S.card({ animationDelay:".15s" })}>
+          <p style={{ ...S.label, marginBottom:18 }}>Exam Component Average (across all subjects)</p>
+          <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+            {cd.map((c,i)=><div key={i} style={{ flex:1, minWidth:140, padding:"18px 20px", borderRadius:14, background:"rgba(255,255,255,.03)", border:"1px solid var(--border)", textAlign:"center" }}>
+              <p style={{ fontSize:11, color:"var(--muted)", marginBottom:10, fontWeight:600 }}>{c.name}</p>
+              <p style={{ fontFamily:"var(--fh)", fontSize:28, fontWeight:800, color:c.pctV>=75?"var(--green)":c.pctV>=50?"var(--yellow)":"var(--red)" }}>{c.pctV}%</p>
+              <p style={{ fontSize:11, color:"var(--muted)", marginTop:4 }}>{c.avg} / {c.max}</p>
+              <div style={{ marginTop:10, height:4, background:"rgba(255,255,255,.06)", borderRadius:4, overflow:"hidden" }}><div style={{ height:"100%", width:`${c.pctV}%`, borderRadius:4, background:c.pctV>=75?"var(--green)":c.pctV>=50?"var(--yellow)":"var(--red)" }}/></div>
+            </div>)}
+          </div>
+        </div>
+        <AIInsights/>
+      </div>;
+    }
+
+    function StuDownloads() {
+      const items=[{icon:"📄",title:"Full Academic Report",desc:"All semesters, CGPA, grades, sequential component breakdown",fmt:"PDF"},{icon:"📋",title:"Semester 4 Marksheet",desc:"DIT-I → MID TERM → DIT-II → END SEMESTER in table format",fmt:"PDF"},{icon:"📊",title:"Performance Analytics",desc:"Charts, graphs, and visual performance summary report",fmt:"PDF"}];
+      return <div style={{ display:"flex", flexDirection:"column", gap:20 }}>
+        <div><h2 style={{ fontFamily:"var(--fh)", fontSize:24, fontWeight:700, marginBottom:8 }}>Download Center</h2><p style={{ color:"var(--muted)", fontSize:14 }}>Download your academic records. View-only — no edits permitted.</p></div>
+        {items.map((d,i)=><div key={i} className="fu" style={{ ...S.card({ display:"flex", alignItems:"center", gap:20, animationDelay:`${i*.08}s` }) }}>
+          <div style={{ fontSize:36 }}>{d.icon}</div>
+          <div style={{ flex:1 }}><h3 style={{ fontFamily:"var(--fh)", fontSize:16, fontWeight:600, marginBottom:5 }}>{d.title}</h3><p style={{ fontSize:13, color:"var(--muted)" }}>{d.desc}</p></div>
+          <Btn style={{ flexShrink:0, padding:"10px 22px" }}>↓ {d.fmt}</Btn>
+        </div>)}
+      </div>;
+    }
+
+    /* ── Faculty Dashboard ────────────────────────────────── */
+    const FAC_TABS=[{id:"students",label:"Students"},{id:"marks",label:"Marks Entry"},{id:"analytics",label:"Analytics"},{id:"audit",label:"Audit Log"}];
+
+    function FacultyDashboard({ onLogout }) {
+      const [tab,sT]=useState("students"); const [students,sS]=useState(STUDENTS_DB); const [subj,sSj]=useState("Mathematics"); const [saving,sSv]=useState(null);
+      const updMark=useCallback((id,key,raw)=>{
+        const comp=EXAM_SEQ.find(c=>c.key===key); const num=raw===""?null:parseInt(raw,10);
+        if(num!==null&&(isNaN(num)||num<0||num>comp.max))return;
+        sSv(id); sS(prev=>prev.map(s=>s.id===id?{...s,marks:{...s.marks,[key]:num}}:s)); setTimeout(()=>sSv(null),700);
+      },[]);
+      const tabs={students:<FacStudents students={students}/>,marks:<FacMarks students={students} subj={subj} setSj={sSj} upd={updMark} saving={saving}/>,analytics:<FacAnalytics students={students}/>,audit:<AuditLog/>};
+      return <div style={{ minHeight:"100vh" }}>
+        <Header tabs={FAC_TABS} activeTab={tab} setTab={sT} user="Prof. Rajeev Kumar" role="CS Dept · Faculty" onLogout={onLogout}/>
+        <main style={{ maxWidth:1200, margin:"0 auto", padding:"32px 24px" }}>{tabs[tab]}</main>
+      </div>;
+    }
+
+    function FacStudents({ students }) {
+      const [q,sQ]=useState(""); const f=students.filter(s=>s.name.toLowerCase().includes(q.toLowerCase())||s.roll.toLowerCase().includes(q.toLowerCase()));
+      return <div>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:24, flexWrap:"wrap", gap:16 }}>
+          <div><h2 style={{ fontFamily:"var(--fh)", fontSize:24, fontWeight:700, marginBottom:6 }}>Student Management</h2><p style={{ color:"var(--muted)", fontSize:14 }}>{students.length} students · CS Department · Semester 4</p></div>
+          <div style={{ display:"flex", gap:12 }}><input value={q} onChange={e=>sQ(e.target.value)} placeholder="Search students…" style={{ ...S.input, width:220, padding:"10px 16px", fontSize:14 }}/><Btn style={{ padding:"10px 20px" }}>+ Add Student</Btn></div>
+        </div>
+        <div style={{ ...S.card({ padding:0, overflow:"auto" }) }}>
+          <table style={{ minWidth:760 }}>
+            <thead><tr style={{ background:"rgba(255,255,255,.025)", borderBottom:"1px solid var(--border)" }}>{["Roll No","Name","Sem","Avg %","Grade","Status","Actions"].map(h=><th key={h} style={{ padding:"13px 18px", textAlign:"left", fontSize:10, fontWeight:600, color:"var(--muted)", letterSpacing:".07em", textTransform:"uppercase" }}>{h}</th>)}</tr></thead>
+            <tbody>{f.map((s,i)=>{ const p=pct(s.marks),g=grade(p),t=total(s.marks),risk=p!==null&&p<50; return <tr key={s.id} className="fu" style={{ borderTop:"1px solid var(--border)", animationDelay:`${i*.05}s` }}>
+              <td style={{ padding:"13px 18px", fontSize:12, fontFamily:"monospace", color:"var(--muted)" }}>{s.roll}</td>
+              <td style={{ padding:"13px 18px" }}><div style={{ display:"flex", alignItems:"center", gap:10 }}><Avatar name={s.name} size={30}/><span style={{ fontSize:14, fontWeight:500 }}>{s.name}</span>{risk&&<span style={S.pill("var(--red)")}>AT RISK</span>}</div></td>
+              <td style={{ padding:"13px 18px", fontSize:13, color:"var(--muted)" }}>{s.sem}</td>
+              <td style={{ padding:"13px 18px" }}><span style={{ fontSize:15, fontWeight:700, color:pctColor(p) }}>{p!==null?`${p}%`:<span style={{ color:"var(--muted)", fontWeight:400, fontSize:12 }}>Pending</span>}</span></td>
+              <td style={{ padding:"13px 18px" }}>{p!==null?<span style={S.tag(gradeColor(g))}>{g}</span>:<span style={{ color:"var(--muted)" }}>—</span>}</td>
+              <td style={{ padding:"13px 18px" }}><span style={S.pill(t!==null?"var(--green)":"var(--yellow)")}>{t!==null?"Complete":"Pending"}</span></td>
+              <td style={{ padding:"13px 18px" }}><div style={{ display:"flex", gap:8 }}><button style={S.btn({ background:"rgba(108,99,255,.12)", border:"1px solid rgba(108,99,255,.25)", color:"var(--indigo)", padding:"5px 14px", fontSize:12, borderRadius:8 })}>View</button><button style={S.btn({ background:"rgba(255,255,255,.05)", border:"1px solid var(--border)", color:"var(--muted)", padding:"5px 14px", fontSize:12, borderRadius:8 })}>Edit</button></div></td>
+            </tr>; })}</tbody>
+          </table>
+        </div>
+      </div>;
+    }
+
+    function FacMarks({ students, subj, setSj, upd, saving }) {
+      const subs=["Mathematics","Data Structures","Algorithms","Circuit Theory","Computer Networks","Operating Systems"];
+      return <div>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:24, flexWrap:"wrap", gap:16 }}>
+          <div><h2 style={{ fontFamily:"var(--fh)", fontSize:24, fontWeight:700, marginBottom:6 }}>Marks Entry</h2><p style={{ color:"var(--muted)", fontSize:14 }}>Click any cell to edit · Auto-saved · Column order is locked</p></div>
+          <div style={{ display:"flex", gap:12, alignItems:"center" }}>
+            <select value={subj} onChange={e=>setSj(e.target.value)} style={{ ...S.input, width:"auto", padding:"10px 16px", fontSize:14, cursor:"pointer" }}>{subs.map(s=><option key={s}>{s}</option>)}</select>
+            <button style={S.btn({ background:"rgba(0,229,160,.12)", border:"1px solid rgba(0,229,160,.3)", color:"var(--green)", padding:"10px 18px" })}>↑ Upload Sheet</button>
+            <button style={S.btn({ background:"rgba(108,99,255,.12)", border:"1px solid rgba(108,99,255,.3)", color:"var(--indigo)", padding:"10px 18px" })}>↓ Export</button>
+          </div>
+        </div>
+        <div style={{ display:"flex", gap:10, alignItems:"center", padding:"12px 18px", borderRadius:12, background:"rgba(108,99,255,.07)", border:"1px solid rgba(108,99,255,.2)", marginBottom:20, fontSize:13, color:"var(--muted)" }}>
+          <span style={{ fontSize:16 }}>🔒</span>Sequence locked: <strong style={{ color:"var(--text)", margin:"0 4px" }}>DIT-I → MID TERM → DIT-II → END SEMESTER.</strong> Totals and grades auto-calculate.
+        </div>
+        <div style={{ ...S.card({ padding:0, overflow:"auto" }) }}>
+          <table style={{ minWidth:900 }}>
+            <thead><tr style={{ background:"rgba(255,255,255,.025)", borderBottom:"1px solid var(--border)" }}>
+              <th style={{ padding:"13px 18px", textAlign:"left", fontSize:10, fontWeight:600, color:"var(--muted)", letterSpacing:".07em", textTransform:"uppercase", minWidth:110 }}>Roll No</th>
+              <th style={{ padding:"13px 18px", textAlign:"left", fontSize:10, fontWeight:600, color:"var(--muted)", letterSpacing:".07em", textTransform:"uppercase", minWidth:160 }}>Student</th>
+              {EXAM_SEQ.map(c=><th key={c.key} style={{ padding:"13px 14px", textAlign:"center", fontSize:10, fontWeight:600, letterSpacing:".07em", textTransform:"uppercase", minWidth:115, color:c.type==="internal"?"var(--cyan)":"var(--indigo)" }}>{c.label}<br/><span style={{ fontWeight:400, opacity:.6 }}>/ {c.max}</span></th>)}
+              <th style={{ padding:"13px 14px", textAlign:"center", fontSize:10, fontWeight:600, color:"var(--muted)", letterSpacing:".07em", textTransform:"uppercase", minWidth:90 }}>Total</th>
+              <th style={{ padding:"13px 14px", textAlign:"center", fontSize:10, fontWeight:600, color:"var(--muted)", letterSpacing:".07em", textTransform:"uppercase", minWidth:75 }}>%</th>
+              <th style={{ padding:"13px 14px", textAlign:"center", fontSize:10, fontWeight:600, color:"var(--muted)", letterSpacing:".07em", textTransform:"uppercase", minWidth:80 }}>Grade</th>
+            </tr></thead>
+            <tbody>{students.map((s,i)=>{ const t=total(s.marks),p=pct(s.marks),g=grade(p),sv=saving===s.id; return <tr key={s.id} className="fu" style={{ borderTop:"1px solid var(--border)", animationDelay:`${i*.05}s`, background:sv?"rgba(108,99,255,.06)":"transparent", transition:"background .3s" }}>
+              <td style={{ padding:"9px 18px", fontSize:11, fontFamily:"monospace", color:"var(--muted)" }}>{s.roll}</td>
+              <td style={{ padding:"9px 18px" }}><div style={{ display:"flex", alignItems:"center", gap:9 }}><Avatar name={s.name} size={26}/><span style={{ fontSize:13, fontWeight:500 }}>{s.name}</span>{sv&&<span style={{ fontSize:10, color:"var(--cyan)", animation:"pulse 1s infinite" }}>Saving…</span>}</div></td>
+              {EXAM_SEQ.map(c=>{ const v=s.marks[c.key],pend=v===null; return <td key={c.key} style={{ padding:"8px 10px", textAlign:"center" }}>
+                <input type="number" min={0} max={c.max} value={v===null?"":v} onChange={e=>upd(s.id,c.key,e.target.value)}
+                  style={{ width:68, textAlign:"center", padding:"8px 4px", background:pend?"rgba(255,209,102,.08)":"rgba(255,255,255,.04)", border:`1.5px solid ${pend?"rgba(255,209,102,.45)":"rgba(255,255,255,.08)"}`, borderRadius:8, color:"var(--text)", fontFamily:"var(--fb)", fontSize:14, fontWeight:600, outline:"none", transition:"all .2s", animation:pend?"pulse 2.5s infinite":"none" }}
+                  onFocus={e=>{ e.target.style.borderColor="var(--indigo)"; e.target.style.boxShadow="0 0 0 3px rgba(108,99,255,.2)"; }}
+                  onBlur={e=>{ e.target.style.borderColor=pend?"rgba(255,209,102,.45)":"rgba(255,255,255,.08)"; e.target.style.boxShadow="none"; }}/>
+              </td>; })}
+              <td style={{ padding:"9px 14px", textAlign:"center", fontWeight:800, fontSize:15, color:pctColor(p) }}>{t!==null?t:<span style={{ color:"var(--muted)", fontWeight:400, fontSize:12 }}>—</span>}</td>
+              <td style={{ padding:"9px 14px", textAlign:"center", fontSize:13, fontWeight:600, color:pctColor(p) }}>{p!==null?`${p}%`:<span style={{ color:"var(--muted)" }}>—</span>}</td>
+              <td style={{ padding:"9px 14px", textAlign:"center" }}>{p!==null?<span style={S.tag(gradeColor(g))}>{g}</span>:<span style={{ color:"var(--muted)", fontSize:12 }}>—</span>}</td>
+            </tr>; })}</tbody>
+          </table>
+        </div>
+      </div>;
+    }
+
+    function FacAnalytics({ students }) {
+      const done=students.filter(s=>total(s.marks)!==null);
+      const avgP=done.length?+(done.reduce((a,s)=>a+pct(s.marks),0)/done.length).toFixed(1):null;
+      const top=students.reduce((b,s)=>(pct(s.marks)||0)>(pct(b.marks)||0)?s:b,students[0]);
+      const risk=students.filter(s=>{ const p=pct(s.marks); return p!==null&&p<50; }).length;
+      const pend=students.filter(s=>total(s.marks)===null).length;
+      const cb=students.map(s=>({name:s.name.split(" ")[0],pctV:pct(s.marks)||0}));
+      const cpb=EXAM_SEQ.map(c=>{ const avg=+(students.reduce((a,s)=>a+(s.marks[c.key]||0),0)/students.length).toFixed(1); return {name:c.label,pctV:Math.round((avg/c.max)*100)}; });
+      return <div style={{ display:"flex", flexDirection:"column", gap:24 }}>
+        <h2 style={{ fontFamily:"var(--fh)", fontSize:24, fontWeight:700 }}>Class Analytics</h2>
+        <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+          <StatCard icon="📊" value={avgP?`${avgP}%`:"—"} label="Class Average" sub="Mathematics · Sem 4" color="var(--indigo)" delay={0}/>
+          <StatCard icon="🏆" value={top.name.split(" ")[0]} label="Top Performer" sub="Highest scorer" color="var(--green)" delay={.07}/>
+          <StatCard icon="⚠️" value={risk} label="At Risk" sub="Below 50%" color="var(--red)" delay={.14}/>
+          <StatCard icon="⏳" value={pend} label="Pending" sub="Incomplete marks" color="var(--yellow)" delay={.21}/>
+        </div>
+        <div style={{ display:"grid", gridTemplateColumns:"3fr 2fr", gap:20 }}>
+          <div className="fu" style={S.card({ animationDelay:".1s" })}>
+            <p style={{ ...S.label, marginBottom:16 }}>Student Performance Distribution</p>
+            <ResponsiveContainer width="100%" height={230}>
+              <BarChart data={cb} margin={{ left:-20, right:8 }}><CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,.04)"/>
+                <XAxis dataKey="name" tick={{ fontSize:11, fill:"var(--muted)" }} axisLine={false} tickLine={false}/>
+                <YAxis domain={[0,100]} tick={{ fontSize:11, fill:"var(--muted)" }} axisLine={false} tickLine={false}/>
+                <Tooltip content={<Tip/>}/>
+                <Bar dataKey="pctV" name="Score %" radius={[6,6,0,0]}>{cb.map((e,i)=><Cell key={i} fill={e.pctV>=75?"#00E5A0":e.pctV>=50?"#FFD166":"#FF4D6D"}/>)}</Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="fu" style={S.card({ animationDelay:".15s" })}>
+            <p style={{ ...S.label, marginBottom:16 }}>Component Class Average</p>
+            <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+              {cpb.map((c,i)=><div key={i}><div style={{ display:"flex", justifyContent:"space-between", fontSize:12, marginBottom:6 }}><span style={{ color:"var(--muted)" }}>{c.name}</span><span style={{ fontWeight:700, color:c.pctV>=75?"var(--green)":c.pctV>=50?"var(--yellow)":"var(--red)" }}>{c.pctV}%</span></div><div style={{ height:7, background:"rgba(255,255,255,.06)", borderRadius:4, overflow:"hidden" }}><div style={{ height:"100%", width:`${c.pctV}%`, borderRadius:4, background:c.pctV>=75?"var(--green)":c.pctV>=50?"var(--yellow)":"var(--red)" }}/></div></div>)}
+            </div>
+          </div>
+        </div>
+      </div>;
+    }
+
+    function AuditLog() {
+      const logs=[
+        {icon:"✏️",action:"Marks Updated",    target:"Arjun Sharma", detail:"END SEMESTER: — → 35",       by:"Prof. Rajeev Kumar",time:"2 min ago"},
+        {icon:"✏️",action:"Marks Updated",    target:"Priya Patel",  detail:"DIT-II: 13 → 14",            by:"Prof. Rajeev Kumar",time:"15 min ago"},
+        {icon:"📢",action:"Result Published", target:"All Students", detail:"Semester 4 Mathematics",     by:"Prof. Rajeev Kumar",time:"1 hr ago"},
+        {icon:"✏️",action:"Marks Updated",    target:"Vikram Singh", detail:"MID TERM: 18 → 20",          by:"Prof. Rajeev Kumar",time:"3 hr ago"},
+        {icon:"➕",action:"Student Added",    target:"Sneha Reddy",  detail:"CS · Sem 4",                 by:"Prof. Rajeev Kumar",time:"1 day ago"},
+        {icon:"🔒",action:"Component Locked", target:"All Students",detail:"DIT-I deadline passed",       by:"Prof. Rajeev Kumar",time:"2 days ago"},
+        {icon:"✏️",action:"Marks Updated",    target:"Rahul Gupta",  detail:"DIT-I: 9 → 10",             by:"Prof. Rajeev Kumar",time:"2 days ago"},
+        {icon:"📢",action:"Notification Sent",target:"All Students", detail:"MID TERM results published", by:"Prof. Rajeev Kumar",time:"3 days ago"},
+      ];
+      return <div>
+        <div style={{ marginBottom:24 }}><h2 style={{ fontFamily:"var(--fh)", fontSize:24, fontWeight:700, marginBottom:6 }}>Audit Log</h2><p style={{ color:"var(--muted)", fontSize:14 }}>Every mark change is logged with timestamp for full accountability.</p></div>
+        <div style={S.card({ padding:0, overflow:"hidden" })}>
+          {logs.map((l,i)=><div key={i} className="fu" style={{ padding:"16px 24px", borderBottom:i<logs.length-1?"1px solid var(--border)":"none", display:"flex", gap:14, alignItems:"center", animationDelay:`${i*.05}s` }}>
+            <div style={{ width:38, height:38, borderRadius:"50%", flexShrink:0, background:"rgba(255,255,255,.04)", border:"1px solid var(--border)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:15 }}>{l.icon}</div>
+            <div style={{ flex:1 }}><p style={{ fontSize:14, marginBottom:3 }}><span style={{ color:"var(--indigo)", fontWeight:600 }}>{l.action}</span><span style={{ color:"var(--muted)" }}> · </span>{l.target}<span style={{ color:"var(--muted)", fontSize:13 }}> — {l.detail}</span></p><p style={{ fontSize:11, color:"var(--muted)" }}>by {l.by}</p></div>
+            <span style={{ fontSize:11, color:"var(--hint)", minWidth:72, textAlign:"right" }}>{l.time}</span>
+          </div>)}
+        </div>
+      </div>;
+    }
+
+    /* ── App Root ─────────────────────────────────────────── */
+    function App() {
+      const [view,sV]=useState("landing");
+      if(view==="landing")   return <Landing onSelect={v=>sV(v==="student"?"stu-login":"fac-login")}/>;
+      if(view==="stu-login") return <StudentLogin onLogin={()=>sV("stu-dash")} onBack={()=>sV("landing")}/>;
+      if(view==="fac-login") return <FacultyLogin onNext={()=>sV("otp")} onBack={()=>sV("landing")}/>;
+      if(view==="otp")       return <OTPScreen onVerify={()=>sV("fac-dash")} onBack={()=>sV("fac-login")}/>;
+      if(view==="stu-dash")  return <StudentDashboard onLogout={()=>sV("landing")}/>;
+      if(view==="fac-dash")  return <FacultyDashboard onLogout={()=>sV("landing")}/>;
+      return null;
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+  </script>
+</body>
+</html>
